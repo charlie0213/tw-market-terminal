@@ -2206,3 +2206,49 @@ details.terminal-details {
   font-size: 14px !important;
   margin-bottom: 16px !important;
 }
+
+/* 總覽風險指數下方：目前該注意的方向 */
+.risk-focus-box {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--card-elevated);
+  border-left: 3px solid var(--accent);
+}
+
+.risk-focus-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.risk-focus-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent);
+  letter-spacing: 0.02em;
+}
+
+.risk-focus-badge {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text);
+  background: rgba(194, 163, 131, 0.14);
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
+.risk-focus-text {
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--text);
+}
+
+.risk-focus-drivers {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}

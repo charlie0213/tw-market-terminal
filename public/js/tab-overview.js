@@ -249,6 +249,66 @@ function renderPulseGrid(state) {
   }).join("");
 }
 
+const DIM_ADVICE = {
+  volatility: "盤面震盪放大，留意單日急殺與洗盤掃損",
+  technical: "短中期乖離或動能偏緊，慎防追高拉回",
+  chips: "法人籌碼或融資水位偏緊，留意權值股賣壓",
+  macro: "美股波動（VIX／費半）與匯率壓力偏高，留意隔夜跳空",
+  breadth: "漲跌過度集中在少數權值股，留意結構背離與補跌"
+};
+
+function renderRiskFocusBox(score, subRisks) {
+  if (score === null) {
+    return "";
+  }
+  let stance = "";
+  let badge = "";
+  if (score <= 20) {
+    badge = "偏多正常操作";
+    stance = "整體風險處於歷史低檔，盤面相對平穩，可依既有策略正常布局與持有。";
+  } else if (score <= 40) {
+    badge = "結構健康";
+    stance = "風險水位偏低，維持紀律抱股與正常停損設定即可，無須過度防守。";
+  } else if (score <= 60) {
+    badge = "中性偏謹慎";
+    stance = "局部開始出現震盪或過熱訊號，建議避免追高與過度開槓桿，分批操作較穩妥。";
+  } else if (score < 75) {
+    badge = "建議偏防守";
+    stance = "已進入高風險警戒區，建議控管持股部位、收緊移動停損並審慎加碼；若突破 75 分可考慮適度降曝險。";
+  } else if (score <= 80) {
+    badge = "減碼警戒線";
+    stance = "已觸及 75 分高警戒門檻，建議主動降低總曝險、嚴守停損紀律，暫緩重壓新倉。";
+  } else {
+    badge = "高度防禦";
+    stance = "市場處於極端風險區，優先守住本金與下檔控制，等待波動收斂再評估重新進場。";
+  }
+
+  const ranked = DIM_ORDER
+    .map(({ key, fallbackLabel }) => {
+      const entry = subRisks[key];
+      const val = toNum(entry && typeof entry === "object" ? entry.score : entry);
+      return { key, label: (entry && entry.label) || fallbackLabel, val };
+    })
+    .filter((x) => x.val !== null && x.val >= 60)
+    .sort((a, b) => b.val - a.val)
+    .slice(0, 2);
+
+  const driverLine = ranked.length
+    ? `主要壓力來源：${ranked.map((x) => `${x.label}（${Math.round(x.val)} 分，${DIM_ADVICE[x.key] || "留意風險升溫"}）`).join("；")}。`
+    : "五大風險維度目前皆在 60 分以下，暫無單一突出壓力源。";
+
+  return `
+    <div class="risk-focus-box" aria-label="目前該注意的方向">
+      <div class="risk-focus-head">
+        <span class="risk-focus-title">目前該注意的方向</span>
+        <span class="risk-focus-badge">${escapeHtml(badge)}</span>
+      </div>
+      <div class="risk-focus-text">${escapeHtml(stance)}</div>
+      <div class="risk-focus-drivers">${escapeHtml(driverLine)}</div>
+    </div>
+  `;
+}
+
 export function render(state, rootEl) {
   if (!rootEl) return;
   containerEl = rootEl;
@@ -325,6 +385,8 @@ export function render(state, rootEl) {
           ${renderGaugeSvg(score)}
         </div>
       </div>
+
+      ${renderRiskFocusBox(score, subRisks)}
 
       <div class="divider"></div>
 
