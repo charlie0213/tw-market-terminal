@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>台美風險與交易終端｜TW Market Terminal</title>
+
+  <!-- PWA & iPhone 主畫面適配 -->
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="theme-color" content="#231E1A" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="風險終端" />
+  <link rel="apple-touch-icon" href="/icons/icon-180.png" />
+  <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
+
+  <!-- 字體與樣式（Inter + Noto Sans TC + 少量標題用 Noto Serif TC） -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600&family=Noto+Serif+TC:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/terminal.css" />
+
+  <!-- Chart.js 4.4.7（供風險分頁雙軸圖表與其他分頁共用） -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+</head>
+<body>
+  <!-- 頂部常駐列 -->
+  <header class="app-header" aria-label="頂部即時行情與狀態列">
+    <div class="header-inner">
+      <div class="header-row">
+        <div class="header-brand">
+          <span class="brand-mark">TW TERMINAL</span>
+          <div class="ticker-chip" id="hdr-taiex" title="加權指數即時報價">
+            <span class="ticker-label">TAIEX</span>
+            <span class="ticker-price" id="hdr-taiex-price">--</span>
+            <span class="ticker-chg c-muted" id="hdr-taiex-chg">--</span>
+          </div>
+        </div>
+
+        <!-- 桌面版導覽列（>= 900px 顯示） -->
+        <nav class="desktop-nav" aria-label="主要功能分頁">
+          <button type="button" class="desktop-nav-btn active" data-tab="overview">總覽</button>
+          <button type="button" class="desktop-nav-btn" data-tab="market">市場</button>
+          <button type="button" class="desktop-nav-btn" data-tab="risk">洞察</button>
+          <button type="button" class="desktop-nav-btn" data-tab="trailing">動態停利</button>
+          <button type="button" class="desktop-nav-btn" data-tab="paper">模擬帳戶</button>
+        </nav>
+
+        <div class="header-right">
+          <button type="button" class="risk-capsule" id="hdr-risk-capsule" title="檢視風險雷達">
+            <span class="risk-capsule-dot" id="hdr-risk-dot" style="background:#9ca3af;"></span>
+            <span class="risk-capsule-score" id="hdr-risk-score">--</span>
+            <span class="risk-capsule-tag">風險</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="header-status-row">
+        <div class="status-left">
+          <span class="status-mode" id="hdr-mode-badge">載入中</span>
+          <span class="status-time" id="hdr-clock">台北 --:--:--</span>
+          <span class="status-time" id="hdr-time">上次查詢 --:--:--</span>
+        </div>
+        <div class="status-actions">
+          <button type="button" class="icon-refresh-btn" id="hdr-color-btn" title="切換台股紅漲綠跌／美股綠漲紅跌" aria-label="切換漲跌顏色習慣">
+            <span id="hdr-color-label">紅漲綠跌</span>
+          </button>
+          <button type="button" class="icon-refresh-btn" id="hdr-refresh-btn" aria-label="立即手動更新">
+            <svg class="refresh-glyph lucide-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+            <span>更新</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 五大分頁容器（純原生 DOM，絕不使用 iframe） -->
+  <main class="app-main" id="app-main">
+    <section class="tab-panel active" id="panel-overview" data-panel="overview" aria-label="總覽分頁">
+      <div class="skeleton-card"><div class="skeleton sk-title"></div><div class="skeleton sk-hero"></div><div class="skeleton sk-line"></div></div>
+      <div class="skeleton-grid"><div class="skeleton-card"><div class="skeleton sk-line"></div><div class="skeleton sk-num"></div></div><div class="skeleton-card"><div class="skeleton sk-line"></div><div class="skeleton sk-num"></div></div></div>
+    </section>
+    <section class="tab-panel" id="panel-market" data-panel="market" aria-label="市場分頁">
+      <div class="skeleton-card"><div class="skeleton sk-title"></div><div class="skeleton sk-hero"></div><div class="skeleton sk-line"></div></div>
+    </section>
+    <section class="tab-panel" id="panel-risk" data-panel="risk" aria-label="風險分頁">
+      <div class="skeleton-card"><div class="skeleton sk-title"></div><div class="skeleton sk-hero"></div><div class="skeleton sk-line"></div></div>
+    </section>
+    <section class="tab-panel" id="panel-trailing" data-panel="trailing" aria-label="動態停利分頁">
+      <div class="skeleton-card"><div class="skeleton sk-title"></div><div class="skeleton sk-hero"></div><div class="skeleton sk-line"></div></div>
+    </section>
+    <section class="tab-panel" id="panel-paper" data-panel="paper" aria-label="模擬帳戶分頁">
+      <div class="skeleton-card"><div class="skeleton sk-title"></div><div class="skeleton sk-hero"></div><div class="skeleton sk-line"></div></div>
+    </section>
+  </main>
+
+  <!-- 手機底部單手導覽列（< 900px 顯示，統一 1.5px Lucide 線性圖示） -->
+  <nav class="bottom-nav" aria-label="底部單手導覽列">
+    <button type="button" class="bottom-nav-btn active" data-tab="overview">
+      <svg class="nav-icon lucide-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="14" rx="1.5"/><rect width="7" height="7" x="3" y="14" rx="1.5"/></svg>
+      <span class="bottom-nav-label">總覽</span>
+    </button>
+    <button type="button" class="bottom-nav-btn" data-tab="market">
+      <svg class="nav-icon lucide-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+      <span class="bottom-nav-label">市場</span>
+    </button>
+    <button type="button" class="bottom-nav-btn" data-tab="risk">
+      <svg class="nav-icon lucide-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+      <span class="bottom-nav-label">洞察</span>
+    </button>
+    <button type="button" class="bottom-nav-btn" data-tab="trailing">
+      <span class="nav-badge-dot" id="nav-trade-dot"></span>
+      <svg class="nav-icon lucide-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>
+      <span class="bottom-nav-label">停利</span>
+    </button>
+    <button type="button" class="bottom-nav-btn" data-tab="paper">
+      <svg class="nav-icon lucide-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5"/><path d="M17 13h.01"/></svg>
+      <span class="bottom-nav-label">模擬</span>
+    </button>
+  </nav>
+
+  <script type="module">
+    import { store } from "/js/store.js";
+    import { formatTaipeiTime, riskColor, toNum } from "/js/risk-live.js";
+
+    window.TerminalTabs = window.TerminalTabs || {};
+
+    const TAB_NAMES = ["overview", "market", "risk", "trailing", "paper"];
+    const TAB_MODULES = {
+      overview: "/js/tab-overview.js",
+      market: "/js/tab-market.js",
+      risk: "/js/tab-risk.js",
+      trailing: "/js/tab-trade.js",
+      paper: "/js/tab-trade.js"
+    };
+
+    const loadedTabs = new Map();
+    const mountedTabs = new Set();
+
+    function getPanelEl(tabName) {
+      return document.getElementById(`panel-${tabName}`);
+    }
+
+    function hasTabEntry(m) {
+      return Boolean(
+        m &&
+          (typeof m.render === "function" ||
+            typeof m.mount === "function" ||
+            typeof m.mountMarketTab === "function" ||
+            typeof m.mountTradeTab === "function" ||
+            typeof m.init === "function")
+      );
+    }
+
+    function normalizeTabModule(mod, tabName) {
+      const candidate =
+        (hasTabEntry(mod) && mod) ||
+        (hasTabEntry(mod?.default) && mod.default) ||
+        window.TerminalTabs?.[tabName] ||
+        null;
+      return candidate;
+    }
+
+    async function loadTabModule(tabName) {
+      if (loadedTabs.has(tabName)) return loadedTabs.get(tabName);
+      const url = TAB_MODULES[tabName];
+      try {
+        const mod = await import(url);
+        const normalized = normalizeTabModule(mod, tabName);
+        loadedTabs.set(tabName, normalized);
+        return normalized;
+      } catch (err) {
+        console.warn(`[Terminal] 分頁模組 ${tabName} 尚未就緒或載入失敗:`, err?.message || err);
+        loadedTabs.set(tabName, null);
+        const panel = getPanelEl(tabName);
+        if (panel) {
+          panel.innerHTML = `<div class="card"><div class="empty-state">「${tabName}」分頁模組尚未就緒，請稍後再試或點右上角刷新。</div></div>`;
+        }
+        return null;
+      }
+    }
+
+    const tabInstances = new Map();
+
+    function renderTab(tabName, state) {
+      const panel = getPanelEl(tabName);
+      const mod = loadedTabs.get(tabName) || window.TerminalTabs?.[tabName];
+      if (!panel || !mod) return;
+
+      try {
+        if (!mountedTabs.has(tabName)) {
+          mountedTabs.add(tabName);
+          const mountFn =
+            (tabName === "trailing" && typeof mod.mountTrailingTab === "function" && mod.mountTrailingTab) ||
+            (tabName === "paper" && typeof mod.mountPaperTab === "function" && mod.mountPaperTab) ||
+            (typeof mod.mount === "function" && mod.mount) ||
+            (typeof mod.mountMarketTab === "function" && mod.mountMarketTab) ||
+            (typeof mod.mountTradeTab === "function" && mod.mountTradeTab) ||
+            (typeof mod.init === "function" && mod.init) ||
+            (typeof mod.default === "function" && mod.default);
+          if (mountFn) {
+            const inst = mountFn(panel, store);
+            if (inst && typeof inst === "object") {
+              tabInstances.set(tabName, inst);
+            }
+            return;
+          }
+        }
+        const inst = tabInstances.get(tabName);
+        if (inst && typeof inst.render === "function") {
+          inst.render(state, panel, store);
+        } else if (typeof mod.render === "function") {
+          mod.render(state, panel, store);
+        }
+      } catch (err) {
+        console.error(`[Terminal] 渲染分頁 ${tabName} 發生錯誤:`, err);
+      }
+    }
+
+    let lastHeaderTaiexPrice = null;
+    function flashTick(el, dir) {
+      if (!el || !dir) return;
+      el.classList.remove("tick-up", "tick-down", "num-roll");
+      void el.offsetWidth;
+      el.classList.add(dir > 0 ? "tick-up" : "tick-down", "num-roll");
+    }
+
+    function updateHeader(state) {
+      const taiex = state.twQuotes?.get("tse:t00");
+      const priceEl = document.getElementById("hdr-taiex-price");
+      const chgEl = document.getElementById("hdr-taiex-chg");
+
+      const price = toNum(taiex?.price ?? state.riskBase?.latest?.taiex_close);
+      const pct = toNum(taiex?.changePct);
+      if (priceEl) {
+        const formatted =
+          price === null
+            ? "--"
+            : price.toLocaleString("zh-TW", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        if (price !== null && lastHeaderTaiexPrice !== null && price !== lastHeaderTaiexPrice) {
+          priceEl.textContent = formatted;
+          flashTick(priceEl, price > lastHeaderTaiexPrice ? 1 : -1);
+        } else {
+          priceEl.textContent = formatted;
+        }
+        if (price !== null) lastHeaderTaiexPrice = price;
+      }
+      if (chgEl) {
+        if (pct === null) {
+          chgEl.textContent = state.riskBase?.latest_data_date ? "收盤" : "--";
+          chgEl.className = "ticker-chg c-muted";
+        } else {
+          const arrow = pct > 0 ? "▲ +" : pct < 0 ? "▼ −" : "";
+          chgEl.textContent = `${arrow}${Math.abs(pct).toFixed(2)}%`;
+          chgEl.className = `ticker-chg ${pct > 0 ? "c-up" : pct < 0 ? "c-down" : "c-muted"}`;
+        }
+      }
+
+      const liveRisk = state.liveRisk || {};
+      const score = toNum(liveRisk.score);
+      const col = riskColor(score);
+      const dotEl = document.getElementById("hdr-risk-dot");
+      const scoreEl = document.getElementById("hdr-risk-score");
+      if (dotEl) dotEl.style.background = col;
+      if (scoreEl) {
+        scoreEl.textContent = score === null ? "--" : score.toFixed(1);
+        scoreEl.style.color = col;
+      }
+
+      const modeEl = document.getElementById("hdr-mode-badge");
+      if (modeEl) {
+        modeEl.textContent = liveRisk.modeLabel || "載入中";
+        modeEl.className = `status-mode ${
+          liveRisk.mode === "live" ? "is-live" : liveRisk.mode === "post_close" ? "is-post" : ""
+        }`;
+      }
+
+      const timeEl = document.getElementById("hdr-time");
+      if (timeEl) {
+        const ts = state.pollMeta?.lastUpdatedAt ? formatTaipeiTime(state.pollMeta.lastUpdatedAt) : "--:--:--";
+        const suffix = state.pollMeta?.pausedReason === "background"
+          ? " · 已暫停"
+          : state.pollMeta?.mode === "market_closed"
+            ? " · 休市"
+            : "";
+        timeEl.textContent = `上次查詢 ${ts}${suffix}`;
+      }
+
+      const refreshBtn = document.getElementById("hdr-refresh-btn");
+      if (refreshBtn) {
+        refreshBtn.classList.toggle("spinning", Boolean(state.pollMeta?.isFetching));
+      }
+
+      const tradeDot = document.getElementById("nav-trade-dot");
+      if (tradeDot) {
+        const hasAlerts = Array.isArray(state.positionAlerts) && state.positionAlerts.length > 0;
+        tradeDot.classList.toggle("visible", hasAlerts);
+      }
+    }
+
+    function syncActiveTabUI(activeTab) {
+      document.querySelectorAll("[data-tab]").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.tab === activeTab);
+      });
+      document.querySelectorAll(".tab-panel").forEach((panel) => {
+        panel.classList.toggle("active", panel.dataset.panel === activeTab);
+      });
+    }
+
+    // 導覽點擊
+    document.querySelectorAll("[data-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        store.navigateTo(btn.dataset.tab);
+      });
+    });
+
+    const riskCapsule = document.getElementById("hdr-risk-capsule");
+    if (riskCapsule) {
+      riskCapsule.addEventListener("click", () => store.navigateTo("risk"));
+    }
+
+    // 漲跌顏色切換（預設台股紅漲綠跌，可切美股綠漲紅跌）
+    const COLOR_SCHEME_KEY = "tw-terminal-color-scheme";
+    function applyColorScheme(scheme) {
+      const val = scheme === "us" ? "us" : "tw";
+      document.documentElement.dataset.colorScheme = val;
+      try { localStorage.setItem(COLOR_SCHEME_KEY, val); } catch {}
+      const lbl = document.getElementById("hdr-color-label");
+      if (lbl) lbl.textContent = val === "us" ? "綠漲紅跌" : "紅漲綠跌";
+    }
+    try {
+      applyColorScheme(localStorage.getItem(COLOR_SCHEME_KEY) || "tw");
+    } catch {
+      applyColorScheme("tw");
+    }
+    const colorBtn = document.getElementById("hdr-color-btn");
+    if (colorBtn) {
+      colorBtn.addEventListener("click", () => {
+        const next = document.documentElement.dataset.colorScheme === "us" ? "tw" : "us";
+        applyColorScheme(next);
+        if (navigator.vibrate) navigator.vibrate(8);
+        renderTab(store.state.activeTab, store.state);
+      });
+    }
+
+    const refreshBtn = document.getElementById("hdr-refresh-btn");
+    if (refreshBtn) {
+      refreshBtn.addEventListener("click", () => {
+        if (navigator.vibrate) navigator.vibrate(10);
+        store.refreshNow({ includeRiskBase: true, includeAux: store.state.activeTab === "market" });
+      });
+    }
+
+    // 手機頂部下拉刷新微觸感回饋
+    let pullStartY = null;
+    window.addEventListener("touchstart", (e) => {
+      if (window.scrollY <= 0 && e.touches.length === 1) {
+        pullStartY = e.touches[0].clientY;
+      } else {
+        pullStartY = null;
+      }
+    }, { passive: true });
+    window.addEventListener("touchend", (e) => {
+      if (pullStartY !== null && window.scrollY <= 0 && e.changedTouches.length === 1) {
+        const dy = e.changedTouches[0].clientY - pullStartY;
+        if (dy > 78) {
+          if (navigator.vibrate) navigator.vibrate(12);
+          store.refreshNow({ includeRiskBase: true, includeAux: store.state.activeTab === "market" });
+        }
+      }
+      pullStartY = null;
+    }, { passive: true });
+
+    store.subscribe((state, reason) => {
+      updateHeader(state);
+      syncActiveTabUI(state.activeTab);
+      if (reason === "navigate") {
+        window.scrollTo({ top: 0, behavior: "instant" });
+      }
+      renderTab(state.activeTab, state);
+    });
+
+    // 安全平行載入四個分頁模組（任一缺漏或異常均不影響其他分頁）
+    async function bootstrap() {
+      await Promise.allSettled(TAB_NAMES.map((name) => loadTabModule(name)));
+      updateHeader(store.state);
+      syncActiveTabUI(store.state.activeTab);
+      renderTab(store.state.activeTab, store.state);
+      store.start();
+    }
+
+    const clockEl = document.getElementById("hdr-clock");
+    const updateClock = () => { clockEl.textContent = `台北 ${formatTaipeiTime()}`; };
+    updateClock();
+    setInterval(updateClock, 1000);
+    bootstrap();
+
+    // 註冊 PWA Service Worker
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/sw.js").catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+{
+  "id": "/",
+  "name": "台美風險與交易終端",
+  "short_name": "風險終端",
+  "description": "台股綜合風險雷達、台美雙市場即時看盤與動態停利模擬交易三合一深色終端",
+  "lang": "zh-Hant",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#231E1A",
+  "theme_color": "#231E1A",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
