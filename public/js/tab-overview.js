@@ -386,7 +386,7 @@ export function render(state, rootEl) {
         </div>
       </div>
 
-      ${renderRiskFocusBox(score, subRisks)}
+      ${renderRiskFocusBox(score, subRaw)}
 
       <div class="divider"></div>
 
